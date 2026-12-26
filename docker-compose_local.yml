@@ -1,0 +1,34 @@
+services:
+  db:
+    image: postgres:16
+    container_name: expense-db-compose
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: expenseuser
+      POSTGRES_PASSWORD: localpassword
+      POSTGRES_DB: expenses
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  api:
+    build: ./backend
+    container_name: family-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      - db
+
+  web:
+    build: ./frontend
+    container_name: family-web
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
