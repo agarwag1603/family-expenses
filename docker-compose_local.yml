@@ -9,8 +9,8 @@ services:
       POSTGRES_DB: expenses
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    ports: #replace this with no ports if you don't want to expose the database outside of Docker
+      - "5432:5432" 
 
   api:
     build: ./backend
