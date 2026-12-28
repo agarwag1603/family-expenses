@@ -47,7 +47,11 @@ export default function App() {
     const [users, expense, income, investment, budgets] = await Promise.all(
       ['/users', '/expenses', '/incomes', '/investments', '/budgets'].map(p => api('GET', p)))
     setData({
-      users: users.map(u => ({ ...u, name: NAMES[u.username] || u.username })),
+      // users: users.map(u => ({ ...u, name: NAMES[u.username] || u.username })),
+      users: users.map(u => ({
+        ...u,
+        name: u.username.charAt(0).toUpperCase() + u.username.slice(1).toLowerCase()
+      })),
       records: { expense, income, investment },
       budgets: Object.fromEntries(budgets.map(b => [b.category, +b.monthly_limit])),
     })

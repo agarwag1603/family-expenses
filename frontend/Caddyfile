@@ -1,0 +1,7 @@
+ghar-kharch.com {
+    reverse_proxy web:80
+}
+
+www.ghar-kharch.com {
+    redir https://ghar-kharch.com{uri} permanent
+}
