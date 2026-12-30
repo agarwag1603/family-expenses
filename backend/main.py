@@ -1,6 +1,6 @@
 """Merged FastAPI app for Family Expense Tracker (auth, expenses, incomes, investments, budgets, summary).
 
-Run with:  uvicorn extensions:app
+Run with:  uvicorn main:app
 """
 import os
 from calendar import monthrange
@@ -350,3 +350,124 @@ def summary(month: str, db: Session = Depends(get_db), _user: User = Depends(cur
         "by_category": [{"category": c, "total": float(t or 0)} for c, t in rows],
         "by_person": [{"username": u, "total": float(t or 0)} for u, t in by_person],
     }
+
+
+# =============== Added: money lent and borrowed ===============
+class Loan(Base):
+    __tablename__ = "loans"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    direction: Mapped[str] = mapped_column(String(10))  # "lent" or "borrowed"
+    counterparty: Mapped[str] = mapped_column(String(80))  # the friend, relative or bank
+    amount: Mapped[float] = mapped_column(Numeric(12, 2))
+    description: Mapped[str] = mapped_column(String(250), default="")
+    loan_date: Mapped[date] = mapped_column(Date, index=True)
+    due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    repayments: Mapped[list["Repayment"]] = relationship(cascade="all, delete-orphan",
+                                                         order_by="Repayment.paid_date")
+
+
+class Repayment(Base):
+    __tablename__ = "repayments"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    loan_id: Mapped[int] = mapped_column(ForeignKey("loans.id"), index=True)
+    amount: Mapped[float] = mapped_column(Numeric(12, 2))
+    paid_date: Mapped[date] = mapped_column(Date)
+
+
+# ---------- Money lent and borrowed ----------
+class LoanIn(BaseModel):
+    direction: str = Field(pattern="^(lent|borrowed)$")
+    counterparty: str = Field(min_length=1, max_length=80)
+    amount: float = Field(gt=0, le=10000000)
+    description: str = Field(default="", max_length=250)
+    loan_date: date
+    due_date: date | None = None
+    user_id: int
+
+
+class RepaymentIn(BaseModel):
+    amount: float = Field(gt=0, le=10000000)
+    paid_date: date
+
+
+class RepaymentOut(RepaymentIn):
+    id: int
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LoanOut(LoanIn):
+    id: int
+    repayments: list[RepaymentOut] = []
+    model_config = ConfigDict(from_attributes=True)
+
+
+def find_loan(db: Session, loan_id: int, lock: bool = False) -> Loan:
+    loan = db.get(Loan, loan_id, with_for_update=lock)
+    if not loan:
+        raise HTTPException(404, "Record not found")
+    return loan
+
+
+def repaid(loan: Loan) -> float:
+    return round(sum(float(r.amount) for r in loan.repayments), 2)
+
+
+@app.get("/loans", response_model=list[LoanOut])
+def list_loans(db: Session = Depends(get_db), _user: User = Depends(current_user)):
+    return db.query(Loan).order_by(Loan.loan_date.desc(), Loan.id.desc()).all()
+
+
+@app.post("/loans", response_model=LoanOut, status_code=201)
+def add_loan(payload: LoanIn, db: Session = Depends(get_db), _user: User = Depends(current_user)):
+    if not db.get(User, payload.user_id):
+        raise HTTPException(400, "Unknown person")
+    loan = Loan(**payload.model_dump())
+    db.add(loan)
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+@app.put("/loans/{loan_id}", response_model=LoanOut)
+def update_loan(loan_id: int, payload: LoanIn, db: Session = Depends(get_db),
+                _user: User = Depends(current_user)):
+    loan = find_loan(db, loan_id, lock=True)
+    if not db.get(User, payload.user_id):
+        raise HTTPException(400, "Unknown person")
+    if round(payload.amount, 2) < repaid(loan):
+        raise HTTPException(400, "Amount is less than what has already been repaid")
+    for key, value in payload.model_dump().items():
+        setattr(loan, key, value)
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+@app.delete("/loans/{loan_id}")
+def delete_loan(loan_id: int, db: Session = Depends(get_db), _user: User = Depends(current_user)):
+    db.delete(find_loan(db, loan_id))
+    db.commit()
+    return {"deleted": True}
+
+
+@app.post("/loans/{loan_id}/repayments", response_model=LoanOut, status_code=201)
+def add_repayment(loan_id: int, payload: RepaymentIn, db: Session = Depends(get_db),
+                  _user: User = Depends(current_user)):
+    loan = find_loan(db, loan_id, lock=True)
+    if round(repaid(loan) + payload.amount, 2) > round(float(loan.amount), 2):
+        raise HTTPException(400, "That is more than the amount still owed")
+    loan.repayments.append(Repayment(**payload.model_dump()))
+    db.commit()
+    db.refresh(loan)
+    return loan
+
+
+@app.delete("/repayments/{repayment_id}")
+def delete_repayment(repayment_id: int, db: Session = Depends(get_db), _user: User = Depends(current_user)):
+    item = db.get(Repayment, repayment_id)
+    if not item:
+        raise HTTPException(404, "Record not found")
+    db.delete(item)
+    db.commit()
+    return {"deleted": True}

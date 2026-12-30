@@ -4,7 +4,7 @@ import LimitBar from './LimitBar'
 import { CATEGORIES, COLOURS } from './config'
 import { money, nice, select, sum, groupBy, addDays, toDate, limitList } from './utils'
 
-export default function Overview({ data, budgets, range, person, users, nameOf, go }) {
+export default function Overview({ data, budgets, range, person, users, nameOf, go, loans = [] }) {
   const [drill, setDrill] = useState(null)
   const [e, i, v] = ['expense', 'income', 'investment'].map(k => select(data, k, range, person))
   const [a, b] = range, span = Math.round((toDate(b) - toDate(a)) / 864e5) + 1, previous = [addDays(a, -span), addDays(a, -1)]
@@ -20,6 +20,13 @@ export default function Overview({ data, budgets, range, person, users, nameOf, 
     ['Cash left over', money(left), 'After spending and investing', '--brand'],
     ['Savings rate', inc ? Math.round((inc - out) / inc * 100) + '%' : 'n/a', 'Share of income not spent', '--warn'],
   ]
+  const openLoans = loans.filter(l => (!person || l.user_id === person)).map(l => {
+    const repaid = l.repayments.reduce((total, r) => total + Number(r.amount), 0)
+    return { ...l, outstanding: Math.max(0, Number(l.amount) - repaid) }
+  }).filter(l => l.outstanding > 0.005)
+  const owedToYou = openLoans.filter(l => l.direction === 'lent').reduce((t, l) => t + l.outstanding, 0)
+  const youOwe = openLoans.filter(l => l.direction === 'borrowed').reduce((t, l) => t + l.outstanding, 0)
+  const netLoans = owedToYou - youOwe
   const limits = limitList(data, budgets, range), over = limits.filter(l => l.spent > l.limit + 0.005)
   const paid = groupBy(e, r => nameOf(r.uid))
   let even = 'Spending by person'
@@ -50,6 +57,18 @@ export default function Overview({ data, budgets, range, person, users, nameOf, 
         ))}
       </div>
       <div className="grid">
+        <section className="card s6">
+          <div className="head">
+            <div><h2>Lending &amp; borrowing</h2><p className="sub">Current outstanding balances{person ? ' for the selected household member' : ' across the household'}</p></div>
+            <button className="btn" onClick={() => go('loans')}>Manage records</button>
+          </div>
+          <div className="kpis" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', marginBottom: 0 }}>
+            {[['Others owe you', money(owedToYou), '--in'], ['You owe others', money(youOwe), '--out'], ['Net position', money(netLoans), '--brand']].map(([label, value, colour]) => (
+              <div className="kpi" key={label} style={{ '--c': `var(${colour})` }}><small><i />{label}</small><b>{value}</b></div>
+            ))}
+          </div>
+          <p className="sub" style={{ marginTop: 8 }}>{openLoans.length} outstanding record(s)</p>
+        </section>
         <section className="card s6">
           <h2>Where the money goes</h2><p className="sub">Income on the left, where it ended up on the right. Click a category to open it.</p>
           {links.length ? <Chart height={440} minWidth={640} onClick={p => CATEGORIES[p.name] && setDrill(p.name)} option={{
