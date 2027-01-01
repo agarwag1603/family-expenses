@@ -22,6 +22,9 @@
     .shell>aside nav button.on{background:var(--brand);color:#fff}
     .shell>aside .foot{margin-top:auto;display:flex;flex-direction:column;gap:6px;font-size:13px;padding:0 10px}
     .shell>aside .foot button{color:#c7c9e6;text-align:left;padding:4px 0}
+    .menu-btn{display:none}
+    .menu{display:flex;flex-direction:column;gap:6px}
+    .menu>*{padding:9px 0;text-align:left}
     main{padding:22px 28px 90px;max-width:1360px;width:100%;margin:0 auto}
     .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:20px}
     .top h1{font-size:26px;letter-spacing:-.02em;margin-right:auto}
@@ -155,7 +158,7 @@
     .panel{position:static;max-height:none;order:-1}.panel:not(.active){display:none}.panel.active{position:fixed;left:10px;right:10px;bottom:74px;top:auto;z-index:20;max-height:55vh}}
     @media(max-width:760px){.shell{display:block}.shell>aside{position:fixed;bottom:0;top:auto;height:auto;left:0;right:0;z-index:25;padding:6px;flex-direction:row}
     .logo,.shell>aside .foot{display:none}.shell>aside nav{flex-direction:row;width:100%;justify-content:space-between}.shell>aside nav button{flex-direction:column;gap:0;font-size:10px;padding:5px 4px}
-    main{padding:16px 12px 100px}.kpis{grid-template-columns:repeat(2,1fr)}.top h1{width:100%}.cal{position:fixed;left:10px;right:10px;top:70px;flex-direction:column;max-height:80vh;overflow:auto}
+    main{padding:16px 12px 100px}.kpis{grid-template-columns:repeat(2,1fr)}.top h1{width:calc(100% - 60px)}.menu-btn{display:flex;width:50px;justify-content:center;padding:9px 0}.cal{position:fixed;left:10px;right:10px;top:70px;flex-direction:column;max-height:80vh;overflow:auto}
     .presets{flex-direction:row;flex-wrap:wrap;border:0}.month{width:100%}.month+.month{display:none}.hide-s{display:none}}
     @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
     .error{background:color-mix(in srgb,var(--out) 14%,var(--card));padding:10px 14px;border-radius:12px;margin-bottom:12px}

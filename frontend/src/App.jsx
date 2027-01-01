@@ -204,7 +204,7 @@ function ThemeToggle({ dark, onToggle }) {
   return (
     <button type="button" role="switch" aria-checked={dark} aria-label="Dark mode" onClick={onToggle} style={FOOT_ROW}>
       <Icon name={dark ? 'moon' : 'sun'} />{dark ? 'Dark' : 'Light'}
-      <span aria-hidden="true" style={{ marginLeft: 'auto', width: 34, height: 19, borderRadius: 10, padding: 2, background: dark ? 'var(--brand)' : 'rgba(255,255,255,.22)', transition: 'background .2s' }}>
+      <span aria-hidden="true" style={{ marginLeft: 'auto', width: 34, height: 19, borderRadius: 10, padding: 2, background: dark ? 'var(--brand)' : 'rgba(128,128,160,.5)', transition: 'background .2s' }}>
         <span style={{ display: 'block', width: 15, height: 15, borderRadius: '50%', background: '#fff', transform: dark ? 'translateX(15px)' : 'none', transition: 'transform .2s' }} />
       </span>
     </button>
@@ -408,6 +408,15 @@ export default function App() {
     setTheme(root.dataset.theme)
   }
 
+  // Shown in the sidebar on wide screens and in the menu panel on phones
+  const accountLinks = <>
+    <ThemeToggle dark={theme === 'dark'} onToggle={flipTheme} />
+    <span style={FOOT_ROW}><Icon name="user" />Signed in as {me.name}</span>
+    <button type="button" onClick={() => setPanel('account')} style={FOOT_ROW}><Icon name="profile" />My account</button>
+    <button type="button" onClick={() => setPanel('members')} style={FOOT_ROW}><Icon name="group" />Members</button>
+    <button type="button" onClick={signOut} style={FOOT_ROW}><Icon name="logout" />Log out</button>
+  </>
+
   return (
     <div className="shell">
       <style>{STYLES}</style>
@@ -416,17 +425,12 @@ export default function App() {
         <nav>{PAGES.map(([key, label, icon]) => (
           <button key={key} data-page={key} className={key === page.name ? 'on' : ''} onClick={() => go(key)}><span aria-hidden="true">{icon}</span>{label}</button>
         ))}</nav>
-        <div className="foot">
-          <ThemeToggle dark={theme === 'dark'} onToggle={flipTheme} />
-          <span style={FOOT_ROW}><Icon name="user" />Signed in as {me.name}</span>
-          <button onClick={() => setPanel('account')} style={FOOT_ROW}><Icon name="profile" />My account</button>
-          <button onClick={() => setPanel('members')} style={FOOT_ROW}><Icon name="group" />Members</button>
-          <button onClick={signOut} style={FOOT_ROW}><Icon name="logout" />Log out</button>
-        </div>
+        <div className="foot">{accountLinks}</div>
       </aside>
       <main>
         <div className="top">
           <h1>{PAGES.find(p => p[0] === page.name)[1]}</h1>
+          <button type="button" className="btn menu-btn" aria-label="Account and settings" onClick={() => setPanel('menu')}><Icon name="profile" /></button>
           <div className="seg" role="group" aria-label="Person">
             {[{ id: 0, name: 'Everyone' }, ...users].map(u => <button key={u.id} data-person={u.id} className={u.id === selected ? 'on' : ''} onClick={() => setPerson(u.id)}>{u.name}</button>)}
           </div>
@@ -443,6 +447,9 @@ export default function App() {
         {page.name === 'limits' && <Limits {...shared} onSave={items => run(() => api('PUT', '/budgets', items), 'Limits saved')} />}
       </main>
       {drawer && <Drawer {...drawer} users={withRemoved([drawer.row?.uid])} me={myId} onClose={() => setDrawer(null)} onSave={(p, n) => save(drawer.kind, drawer.row, p, n)} />}
+      {panel === 'menu' && <Panel title="Settings" onClose={() => setPanel(null)} onSubmit={e => e.preventDefault()}>
+        <div className="menu">{accountLinks}</div>
+      </Panel>}
       {panel === 'account' && <Account me={me} onClose={() => setPanel(null)}
         onSaved={() => { setPanel(null); run(async () => {}, 'Account updated') }} />}
       {panel === 'members' && <Members members={members} me={me} canManage={me.can_manage} onClose={() => setPanel(null)} onChanged={load} />}
