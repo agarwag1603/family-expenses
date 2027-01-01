@@ -4,7 +4,7 @@ import LimitBar from './LimitBar'
 import { CATEGORIES, COLOURS } from './config'
 import { money, nice, select, sum, groupBy, addDays, toDate, limitList } from './utils'
 
-export default function Overview({ data, budgets, range, person, users, nameOf, go, loans = [] }) {
+export default function Overview({ data, budgets, range, person, users, me, onMembers, nameOf, go, loans = [] }) {
   const [drill, setDrill] = useState(null)
   const [e, i, v] = ['expense', 'income', 'investment'].map(k => select(data, k, range, person))
   const [a, b] = range, span = Math.round((toDate(b) - toDate(a)) / 864e5) + 1, previous = [addDays(a, -span), addDays(a, -1)]
@@ -29,12 +29,6 @@ export default function Overview({ data, budgets, range, person, users, nameOf, 
   const netLoans = owedToYou - youOwe
   const limits = limitList(data, budgets, range), over = limits.filter(l => l.spent > l.limit + 0.005)
   const paid = groupBy(e, r => nameOf(r.uid))
-  let even = 'Spending by person'
-  if (!person && users.length === 2 && out) {
-    const [low, high] = users.map(u => [u.name, paid[u.name] || 0]).sort((x, y) => x[1] - y[1])
-    const owe = (high[1] - low[1]) / 2
-    even = owe > 0.005 ? `Split 50/50: ${low[0]} owes ${high[0]} ${money(owe)}` : 'You are even'
-  }
 
   const nodes = new Map(), links = []
   const node = (name, color) => nodes.set(name, { name, itemStyle: { color } })
@@ -90,9 +84,21 @@ export default function Overview({ data, budgets, range, person, users, nameOf, 
           {limits.length ? limits.slice(0, 5).map(l => <LimitBar key={l.name} limit={l} />) : <p>No limits yet.</p>}
           <button className="btn" onClick={() => go('limits')}>Manage limits</button>
         </section>
-        <section className="card s2"><h2>Who paid</h2><p className="sub">{even}</p><Donut data={paid} /></section>
+        <section className="card s2"><h2>Who paid</h2><p className="sub">Spending by person</p><Donut data={paid} /></section>
         <section className="card s2"><h2>Income</h2><p className="sub">By person and source</p><Donut data={groupBy(i, r => `${nameOf(r.uid)}, ${r.group}`)} /></section>
         <section className="card s2"><h2>Investments</h2><p className="sub">What you put in</p><Donut data={groupBy(v, r => r.group)} /></section>
+        <section className="card s6">
+          <div className="head">
+            <div><h2>Members</h2><p className="sub">Who is in this household</p></div>
+            <button className="btn" onClick={onMembers}>{me.can_manage ? 'Add or manage users' : 'View members'}</button>
+          </div>
+          {users.map(u => (
+            <div className="row" key={u.id}>
+              <div>{u.name}<small>{u.email || 'No sign-in'}</small></div>
+              <span>{u.is_owner ? 'Owner' : u.is_coowner ? 'Co-owner' : 'Member'}</span>
+            </div>
+          ))}
+        </section>
         <section className="card s6">
           <h2>Latest expenses</h2>
           {e.length ? [...e].sort((x, y) => y.date.localeCompare(x.date) || y.id - x.id).slice(0, 6).map(r => (

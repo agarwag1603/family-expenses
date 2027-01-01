@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:16
-    container_name: expense-db-compose
+    container_name: expense-db-compose-cl
     restart: unless-stopped
     environment:
       POSTGRES_USER: expenseuser
@@ -14,7 +14,7 @@ services:
 
   api:
     build: ./backend
-    container_name: family-api
+    container_name: family-api-cl
     restart: unless-stopped
     env_file:
       - .env
@@ -23,7 +23,7 @@ services:
 
   web:
     build: ./frontend
-    container_name: family-web
+    container_name: family-web-cl
     restart: unless-stopped
     ports:
       - "8080:80"

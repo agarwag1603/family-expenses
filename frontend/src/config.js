@@ -1,5 +1,3 @@
-export const NAMES = { you: 'Husband', wife: 'Wife' } // change to your real names
-
 export const CATEGORIES = {
   Housing: ['Rent', 'Mortgage', 'Conservancy and repairs', 'Furnishings'],
   Utilities: ['Electricity and water', 'Gas', 'Internet', 'Mobile'],

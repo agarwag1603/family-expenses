@@ -17,14 +17,27 @@ export async function api(method, path, body) {
     body: body && JSON.stringify(body),
   })
   if (res.status === 401) { setToken(null); onExpired(); throw new Error('Your login expired. Sign in again.') }
-  if (!res.ok) throw new Error(`The API returned an error (${res.status}).`)
+  if (!res.ok) {
+    const { detail } = await res.json().catch(() => ({}))
+    throw new Error(typeof detail === 'string' ? detail : `The API returned an error (${res.status}).`)
+  }
   return res.json()
 }
 
 export async function login(form) {
   const res = await fetch('/api/auth/login', { method: 'POST', body: new URLSearchParams(form) })
   if (!res.ok) throw new Error('Sign-in failed. Check your username and password, and that the API is running.')
-  const data = await res.json()
-  setToken(data.access_token)
-  try { sessionStorage.setItem('me', data.username) } catch { /* private mode */ }
+  startSession(await res.json())
 }
+
+function startSession(data) {
+  setToken(data.access_token)
+}
+
+export const register = async body => startSession(await api('POST', '/auth/register', body))
+export const updateAccount = async body => startSession(await api('PUT', '/auth/me', body))
+export const addMember = body => api('POST', '/users', body)
+export const updateMember = (id, body) => api('PUT', `/users/${id}`, body)
+export const removeMember = id => api('DELETE', `/users/${id}`)
+export const forgotPassword = email => api('POST', '/auth/forgot', { email })
+export const resetPassword = (resetToken, password) => api('POST', '/auth/reset', { token: resetToken, password })
